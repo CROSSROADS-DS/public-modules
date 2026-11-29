@@ -38,8 +38,3 @@ The notebook is modular. Instructors may use the shared investigation alone, ass
 ## Software
 
 The activity is provided as a Python notebook designed to run in Jupyter or JupyterLite. Students use the included tool_library.py; no software installation or substantial coding is required when the notebook is launched through the CROSSROADS Hub.
-
-
-```python
-
-```
