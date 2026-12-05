@@ -1,0 +1,26 @@
+file format : IDRISI Raster A.1
+file title  : Window from res_rad_rb86_b1 c: 1303 r: 1113 to c: 5453 r: 5044
+data type   : byte
+file type   : binary
+columns     : 4151
+rows        : 3932
+ref. system : utm-19s
+ref. units  : m
+unit dist.  : 1.0000000
+min. X      : 505485.0000000
+max. X      : 646619.0000000
+min. Y      : 8815512.0000000
+max. Y      : 8949200.0000000
+pos'n error : 13.7348747
+resolution  : 34.0000000
+min. value  : 0
+max. value  : 254
+display min : 0
+display max : 254
+value units : unknown
+value error : unknown
+flag value  : 0
+flag def'n  : no data
+legend cats : 0
+lineage     : This file was created by the WINDOW module with the command line: 
+lineage     : C:\Documents and Settings\Steve McCauley\Desktop\res_rad_86_IDRISI\res_rad_86_IDRISI\res_rad_rb86_b1.rst*C:\Documents and Settings\Steve McCauley\Desktop\res_rad_86_IDRISI\res_rad_86_IDRISI\riobranco_86_band1.rst*1*1303*1113*5453*5044*0

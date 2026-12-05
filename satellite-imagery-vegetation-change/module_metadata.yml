@@ -1,0 +1,75 @@
+schema_version: 1
+slug: satellite-imagery-vegetation-change
+title: Satellite Imagery and Vegetation Change
+short_description: >-
+  Explore Rio Branco Landsat images, NDVI change, spectral relationships, and clustering across two dates.
+status: draft
+featured: false
+
+audience:
+  level: introductory
+  estimated_time_minutes: 120
+  programming_required: false
+  prior_programming_expected: false
+
+format:
+  primary: jupyter-notebook
+  runtime: jupyter
+  guided: true
+  independent_exploration: true
+
+primary_disciplines:
+  - Environmental Science
+  - Earth System Science
+  - Geography
+secondary_disciplines:
+  - Data Science
+
+skills:
+  - Multispectral image interpretation
+  - Data visualization
+  - NDVI and change detection
+  - Spatial aggregation
+  - Spectral relationships
+  - Unsupervised clustering
+  - Data quality and interpretation
+
+learning_goals:
+  - Explore multispectral satellite images and vegetation indices.
+  - Compare NDVI observations across dates and spatial scales.
+  - Investigate spectral clustering and changes in group membership.
+  - Recognize the limitations of unvalidated land-cover interpretations.
+
+software:
+  language: Python
+  interface: Jupyter notebook
+  libraries: packages.txt
+  helper_library: tool_library.py
+
+paths:
+  module_guide: module_guide.md
+  activity_guide: activity_guide.md
+  notebook: activity_interactive_python.ipynb
+  helper_library: tool_library.py
+  data_directory: data
+
+contributors:
+  - Dr. D. K.
+  - CROSSROADS Project Team
+
+keywords:
+  - Landsat
+  - remote sensing
+  - Rio Branco
+  - NDVI
+  - spectral clustering
+  - Earth system science
+  - GEOG 104
+
+publication:
+  show_in_catalog: false
+  show_disciplines: true
+  show_skills: true
+  show_level: true
+  show_estimated_time: true
+  show_programming_requirement: true
