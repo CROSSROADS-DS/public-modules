@@ -1,0 +1,77 @@
+schema_version: 1
+slug: exploring-precipitation-patterns
+title: Exploring Precipitation Patterns
+short_description: >-
+  Explore historical precipitation, extremes, trailing averages, and geographic comparisons using Python visualizations.
+status: draft
+featured: false
+
+audience:
+  level: introductory
+  estimated_time_minutes: 120
+  programming_required: false
+  prior_programming_expected: false
+
+format:
+  primary: jupyter-notebook
+  runtime: jupyter
+  guided: true
+  independent_exploration: true
+
+primary_disciplines:
+  - Environmental Science
+  - Earth System Science
+  - Geography
+secondary_disciplines:
+  - Data Science
+
+skills:
+  - Temporal data exploration
+  - Data visualization
+  - Interpreting variability and extremes
+  - Trailing averages
+  - Comparing locations
+  - Evidence-based interpretation
+
+learning_goals:
+  - Explore historical and seasonal precipitation patterns.
+  - Interpret precipitation extremes and trailing averages.
+  - Compare precipitation observations between locations.
+  - Identify limitations of available evidence.
+
+software:
+  language: Python
+  interface: Jupyter notebook
+  libraries:
+    - numpy
+    - pandas
+    - matplotlib
+  helper_library: tool_library.py
+
+paths:
+  module_guide: module_guide.md
+  activity_guide: activity_guide.md
+  notebook: activity_interactive_python.ipynb
+  helper_library: tool_library.py
+  data_directory: data
+
+contributors:
+  - Dr. D. K.
+  - CROSSROADS Project Team
+  
+
+keywords:
+  - precipitation
+  - rainfall
+  - climate
+  - variability
+  - Earth system science
+  - GEOG 104
+
+publication:
+  show_in_catalog: false
+  show_disciplines: true
+  show_skills: true
+  show_level: true
+  show_estimated_time: true
+  show_programming_requirement: true

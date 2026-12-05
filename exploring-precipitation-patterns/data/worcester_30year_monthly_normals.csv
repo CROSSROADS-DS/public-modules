@@ -1,0 +1,24 @@
+PRISM Time Series Data
+Location:  Lat: 42.3510   Lon: -71.9074   Elev: 1037ft
+Climate variable: ppt
+Spatial resolution: 4km
+Monthly 1991-2020 Normals
+Dataset: Norm91m
+PRISM day definition: 24 hours ending at 1200 UTC on the day shown
+Grid Cell Interpolation: Off
+Time series generated: 2026-Nov-21
+Details: http://www.prism.oregonstate.edu/documents/PRISM_datasets.pdf
+Date,ppt (inches)
+January,3.65
+February,3.32
+March,4.26
+April,4.20
+May,3.69
+June,4.26
+July,3.98
+August,4.28
+September,4.22
+October,5.03
+November,3.80
+December,4.57
+Annual,49.25
