@@ -1,4 +1,4 @@
-"""Helper functions for displaying and analyzing Rio Branco Landsat images.
+"""helper functions for displaying and analyzing Rio Branco Landsat images.
 
 All raster processing, visualizations, and diagnostics live here. The notebook
 presents only short function calls and investigation prompts. Spectral groups
@@ -37,7 +37,7 @@ def _suggest_band_file(files, year, band):
         if has_year and has_band: matches.append(path)
     return matches[0] if len(matches)==1 else None
 
-def configure_data(directory="Lab8_resources", band_files=None):
+def configure_data(directory="data", band_files=None):
     """Locate input RST files and report 1986/1999 band assignments.
 
     Provide band_files={1986:{1:'...',...}, 1999:{...}} if autodetection
@@ -63,6 +63,38 @@ def configure_data(directory="Lab8_resources", band_files=None):
         print("Missing or ambiguous inputs: "+", ".join(missing))
         print("Call configure_data(..., band_files={...}) with exact RST filenames.")
     return not missing
+
+def configure_data_tiff(directory="data_tiff", band_files=None):
+    """Select eight GeoTIFF bands; existing analysis functions remain shared.
+
+    Use configure_data() to switch back to the original RST files.
+    """
+
+    global _DATA_DIRECTORY, _BAND_FILES
+    _DATA_DIRECTORY = Path(directory)
+    if band_files is None:
+        candidates = sorted(p for p in _DATA_DIRECTORY.rglob("*")
+                            if p.is_file() and p.suffix.lower() in (".tif", ".tiff"))
+        band_files = {year: {band: _suggest_band_file(candidates, year, band)
+                             for band in _BANDS} for year in _YEARS}
+    else:
+        band_files = {int(y): {int(b): Path(path) if path is not None else None
+                               for b, path in bands.items()}
+                      for y, bands in band_files.items()}
+    _BAND_FILES = band_files
+    print(f"GeoTIFF directory: {_DATA_DIRECTORY.resolve()}")
+    missing = []
+    for year in _YEARS:
+        for band in _BANDS:
+            path = _BAND_FILES.get(year, {}).get(band)
+            print(f"  {year} / Band {band}: {path if path else 'NOT IDENTIFIED'}")
+            if path is None or not Path(path).is_file():
+                missing.append(f"{year} Band {band}")
+    if missing:
+        print("Missing or ambiguous GeoTIFF inputs: " + ", ".join(missing))
+        print("Call configure_data_tiff(..., band_files={...}) with exact TIFF paths.")
+    return not missing
+
 
 def _files():
     """Validate configured raster paths and return the year/band lookup."""

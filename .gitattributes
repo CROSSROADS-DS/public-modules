@@ -1,5 +1,8 @@
 # Preserve IDRISI raster data byte-for-byte.
 *.rst binary
+*.RST binary
+*.tiff binary
+*.tif binary
 
 # Normalize text files to LF line endings.
 *.rdc text eol=lf
