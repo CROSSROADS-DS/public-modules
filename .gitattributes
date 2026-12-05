@@ -1,0 +1,12 @@
+# Preserve IDRISI raster data byte-for-byte.
+*.rst binary
+
+# Normalize text files to LF line endings.
+*.rdc text eol=lf
+*.RDC text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.txt text eol=lf
+*.ipynb text eol=lf
