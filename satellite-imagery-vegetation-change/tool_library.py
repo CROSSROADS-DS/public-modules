@@ -1,4 +1,4 @@
-"""helper functions for displaying and analyzing Rio Branco Landsat images.
+"""Library of helper functions for displaying and analyzing Rio Branco Landsat images.
 
 All raster processing, visualizations, and diagnostics live here. The notebook
 presents only short function calls and investigation prompts. Spectral groups
@@ -17,11 +17,21 @@ from matplotlib.colors import ListedColormap, BoundaryNorm
 from sklearn.cluster import MiniBatchKMeans
 from sklearn.preprocessing import StandardScaler
 
+import warnings
+
+warnings.filterwarnings(
+    "ignore",
+    message=r"JsProxy\.as_object_map\(\) is deprecated.*",
+    category=RuntimeWarning,
+    module=r"threadpoolctl",
+)
+
 _YEARS=(1986,1999)
 _BANDS=(1,2,3,4)
 _BAND_NAMES={1:"Blue",2:"Green",3:"Red",4:"Near-infrared (NIR)"}
 _DATA_DIRECTORY=Path("Lab8_resources")
 _BAND_FILES=None
+
 
 def _suggest_band_file(files, year, band):
     """Find one unambiguous raster matching a year and band number."""
@@ -37,7 +47,7 @@ def _suggest_band_file(files, year, band):
         if has_year and has_band: matches.append(path)
     return matches[0] if len(matches)==1 else None
 
-def configure_data(directory="data", band_files=None):
+def configure_data(directory="Lab8_resources", band_files=None):
     """Locate input RST files and report 1986/1999 band assignments.
 
     Provide band_files={1986:{1:'...',...}, 1999:{...}} if autodetection
@@ -163,7 +173,7 @@ def inspect_scene(year):
         ax.axis("off")
         print(f"  Band {band}: valid={len(values):,}; masked={np.ma.getmaskarray(scene[band]).sum():,}; range={values.min():.1f}–{values.max():.1f}")
     fig.suptitle(f"Landsat TM bands — {year}")
-    fig.tight_layout();plt.show()
+    fig.tight_layout();plt.show();plt.close(fig)
 
 def _stretch_channel(array,low=2,high=98):
     """Scale one masked band to display values using percentile limits."""
@@ -191,7 +201,7 @@ def plot_composites(stretch=(2,98)):
             axes[r,c].set_title(f"{year} — {kind.title()} color")
             axes[r,c].axis("off")
     fig.suptitle("Rio Branco: Landsat TM color composites")
-    fig.tight_layout();plt.show()
+    fig.tight_layout();plt.show();plt.close(fig)
 
 def calculate_ndvi(scene):
     """Calculate NDVI in float32 with minimal intermediate memory use.
@@ -370,7 +380,7 @@ def plot_spectral_pairs(year,number_of_pixels=5000,seed=42):
             ax.text(.02,.98,f"Valid pixels: {count:,}",transform=ax.transAxes,va="top",fontsize=8,
                     bbox=dict(facecolor="white",alpha=.75,edgecolor="none"))
     fig.suptitle(f"{year}: six pairwise spectral relationships (sampled pixels)")
-    fig.tight_layout();plt.show()
+    fig.tight_layout();plt.show();plt.close(fig)
 
 def raster_diagnostics():
     """Concise optional diagnostic printout, including masked/zero counts."""
@@ -391,7 +401,7 @@ def _pixel_features(scene,bands):
     features=np.stack([a.filled(np.nan) for a in arrays],axis=-1)
     return features.reshape(-1,len(bands)),good.ravel()
 
-def compare_independent_clustering(number_of_groups=4, sample_each_year=12000, seed=42):
+def compare_independent_clustering(number_of_groups=4, sample_each_year=12000, seed=42, display_step=3):
     """Fit separate four-band clustering models in 1986 and 1999.
 
     Display fixed colors and independent spectral centers, demonstrating
@@ -399,6 +409,8 @@ def compare_independent_clustering(number_of_groups=4, sample_each_year=12000, s
     Invalid pixels remain unclassified (black).
     """
 
+    if display_step < 1:
+        raise ValueError("display_step must be at least 1")
     bands = (1, 2, 3, 4)
     if number_of_groups != 4:
         raise ValueError("This demonstration uses four groups")
@@ -438,7 +450,7 @@ def compare_independent_clustering(number_of_groups=4, sample_each_year=12000, s
         print("Spectral-group centers:")
         print(centers.round(2).to_string())
         classified = labels.reshape(meta["shape"])
-        im = ax.imshow(ma.masked_equal(classified, 0), cmap=cmap,
+        im = ax.imshow(ma.masked_equal(classified[::display_step, ::display_step], 0), cmap=cmap,
                        norm=norm, interpolation="nearest")
         ax.set_title(f"{year} — independent clustering")
         ax.axis("off")
@@ -511,9 +523,11 @@ def vegetation_group_colors(centers):
     return dict(zip(order, palette))
 
 
-def plot_spectral_groups(maps, centers, bands):
+def plot_spectral_groups(maps, centers, bands, display_step=3):
     """Show both years with stable group IDs and vegetation-informed colors."""
 
+    if display_step < 1:
+        raise ValueError("display_step must be at least 1")
     group_colors = vegetation_group_colors(centers)
     n = len(centers)
     colors = [group_colors[group] for group in range(1, n + 1)]
@@ -522,7 +536,7 @@ def plot_spectral_groups(maps, centers, bands):
     norm = BoundaryNorm(np.arange(.5, n + 1.5), cmap.N)
     fig, axes = plt.subplots(1, 2, figsize=(14, 6))
     for ax, year in zip(axes, _YEARS):
-        image = ma.masked_equal(maps[year], 0)
+        image = ma.masked_equal(maps[year][::display_step, ::display_step], 0)
         im = ax.imshow(image, cmap=cmap, norm=norm, interpolation="nearest")
         ax.set_title(f"{year} — Bands {', '.join(map(str, bands))}")
         ax.axis("off")
@@ -530,6 +544,7 @@ def plot_spectral_groups(maps, centers, bands):
     cbar.set_label("Spectral group (vegetation-informed colors)")
     fig.suptitle("White = unclassified; colors suggest relative spectral greenness, not land-cover types")
     plt.show()
+    plt.close(fig)
 
 
 def compare_clustering(number_of_groups=4, sample_each_year=12000):
@@ -605,3 +620,4 @@ def plot_spectral_transitions(maps):
              ha="center", fontsize=9)
     fig.tight_layout(rect=(0, .04, 1, 1))
     plt.show()
+    plt.close(fig)
