@@ -1,4 +1,4 @@
-"""helper functions for displaying and analyzying Rio Branco imagery.
+"""Helper functions for displaying and analyzing Rio Branco Landsat images.
 
 All raster processing, visualizations, and diagnostics live here. The notebook
 presents only short function calls and investigation prompts. Spectral groups
@@ -13,7 +13,6 @@ import numpy.ma as ma
 import matplotlib.pyplot as plt
 import pandas as pd
 import rasterio
-
 from matplotlib.colors import ListedColormap, BoundaryNorm
 from sklearn.cluster import MiniBatchKMeans
 from sklearn.preprocessing import StandardScaler
@@ -21,10 +20,12 @@ from sklearn.preprocessing import StandardScaler
 _YEARS=(1986,1999)
 _BANDS=(1,2,3,4)
 _BAND_NAMES={1:"Blue",2:"Green",3:"Red",4:"Near-infrared (NIR)"}
-_DATA_DIRECTORY=Path("data")
+_DATA_DIRECTORY=Path("Lab8_resources")
 _BAND_FILES=None
 
 def _suggest_band_file(files, year, band):
+    """Find one unambiguous raster matching a year and band number."""
+
     year_tokens=[str(year),str(year)[-2:]]
     matches=[]
     for path in files:
@@ -42,6 +43,7 @@ def configure_data(directory="Lab8_resources", band_files=None):
     Provide band_files={1986:{1:'...',...}, 1999:{...}} if autodetection
     cannot unambiguously identify the eight input rasters.
     """
+
     global _DATA_DIRECTORY,_BAND_FILES
     _DATA_DIRECTORY=Path(directory)
     if band_files is None:
@@ -63,6 +65,8 @@ def configure_data(directory="Lab8_resources", band_files=None):
     return not missing
 
 def _files():
+    """Validate configured raster paths and return the year/band lookup."""
+
     if _BAND_FILES is None: configure_data()
     missing=[]
     for year in _YEARS:
@@ -73,6 +77,8 @@ def _files():
     return _BAND_FILES
 
 def read_raster(path):
+    """Read a raster band as a masked float32 array with spatial metadata."""
+
     with rasterio.open(path) as src:
         arr=src.read(1,masked=True).astype(np.float32)
         meta={"shape":src.shape,"crs":src.crs,"transform":src.transform,"nodata":src.nodata,
@@ -81,10 +87,14 @@ def read_raster(path):
 
 def transforms_match(t1,t2):
     # Avoid Affine.almost_equals / tuple(Affine), which caused errors locally.
+    """Compare six affine coefficients without Affine tuple conversions."""
+
     keys=("a","b","c","d","e","f")
     return bool(np.allclose([getattr(t1,k) for k in keys], [getattr(t2,k) for k in keys], rtol=0,atol=1e-8))
 
 def load_scene(year):
+    """Load four registered Landsat bands and metadata for one year."""
+
     files=_files()
     if year not in _YEARS:raise ValueError("Choose year=1986 or 1999")
     scene={}; metadata={}
@@ -98,6 +108,8 @@ def load_scene(year):
     return scene,ref
 
 def load_aligned_scenes():
+    """Load both study years and verify matching grid geometry."""
+
     scene86,meta86=load_scene(1986)
     scene99,meta99=load_scene(1999)
     if meta86["shape"]!=meta99["shape"] or not transforms_match(meta86["transform"],meta99["transform"]) or meta86["crs"]!=meta99["crs"]:
@@ -105,6 +117,8 @@ def load_aligned_scenes():
     return (scene86,scene99),meta86
 
 def inspect_scene(year):
+    """Display grayscale bands and report valid and missing pixels."""
+
     scene,meta=load_scene(year)
     print(f"{year}: raster shape={meta['shape']}, driver={meta['driver']}, CRS={meta['crs']}")
     fig,axes=plt.subplots(2,2,figsize=(10,9))
@@ -120,17 +134,23 @@ def inspect_scene(year):
     fig.tight_layout();plt.show()
 
 def _stretch_channel(array,low=2,high=98):
+    """Scale one masked band to display values using percentile limits."""
+
     values=array.compressed()
     if not len(values):raise ValueError("No valid pixels")
     vmin,vmax=np.percentile(values,[low,high]);vmax=max(vmax,vmin+1)
     return np.clip((array.filled(np.nan)-vmin)/(vmax-vmin),0,1)
 
 def _composite(scene,kind,stretch):
+    """Build a true-color or false-color RGB composite for display."""
+
     rgb_map={"true":(3,2,1),"false":(4,3,2)}
     if kind not in rgb_map:raise ValueError("Use true or false")
     return np.nan_to_num(np.stack([_stretch_channel(scene[b],*stretch) for b in rgb_map[kind]],axis=-1),nan=0.0)
 
 def plot_composites(stretch=(2,98)):
+    """Plot true-color and false-color composites for both study years."""
+
     fig,axes=plt.subplots(2,2,figsize=(13,12))
     for r,year in enumerate(_YEARS):
         scene,_=load_scene(year)
@@ -142,65 +162,154 @@ def plot_composites(stretch=(2,98)):
     fig.tight_layout();plt.show()
 
 def calculate_ndvi(scene):
-    red=ma.asarray(scene[3],dtype=np.float32)
-    nir=ma.asarray(scene[4],dtype=np.float32)
-    denom=nir+red
-    invalid=ma.getmaskarray(red)|ma.getmaskarray(nir)|(np.abs(denom.filled(0))<1e-10)
-    return ma.array((nir-red)/ma.where(invalid,1,denom),mask=invalid)
+    """Calculate NDVI in float32 with minimal intermediate memory use.
 
-def plot_ndvi():
-    fig,axes=plt.subplots(1,2,figsize=(13,6))
-    for ax,year in zip(axes,_YEARS):
-        scene,_=load_scene(year)
-        im=ax.imshow(calculate_ndvi(scene),cmap="RdYlGn",vmin=-1,vmax=1)
-        ax.set_title(f"{year} — NDVI");ax.axis("off")
-    fig.colorbar(im,ax=list(axes),shrink=.7,label="NDVI")
+    Invalid or undefined pixels become NaN instead of masked-array entries.
+    The original spectral measurements are not modified.
+    """
+
+    red = scene[3]
+    nir = scene[4]
+    red_data = ma.getdata(red)
+    nir_data = ma.getdata(nir)
+
+    ndvi = np.empty(red_data.shape, dtype=np.float32)
+    denominator = np.empty(red_data.shape, dtype=np.float32)
+    np.subtract(nir_data, red_data, out=ndvi)
+    np.add(nir_data, red_data, out=denominator)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        np.divide(ndvi, denominator, out=ndvi)
+
+    ndvi[ma.getmaskarray(red)] = np.nan
+    ndvi[ma.getmaskarray(nir)] = np.nan
+    ndvi[~np.isfinite(ndvi)] = np.nan
+    return ndvi
+
+def plot_ndvi(display_step=3):
+    """Display 1986 and 1999 NDVI maps using browser-friendly image sizes.
+
+    Values are calculated at native resolution; only the displayed maps are
+    subsampled to reduce Matplotlib's rendering allocations.
+    """
+
+    fig, axes = plt.subplots(1, 2, figsize=(13, 6))
+    for ax, year in zip(axes, _YEARS):
+        scene, _ = load_scene(year)
+        ndvi = calculate_ndvi(scene)
+        im = ax.imshow(ndvi[::display_step, ::display_step],
+                       cmap="RdYlGn", vmin=-1, vmax=1)
+        ax.set_title(f"{year} — NDVI")
+        ax.axis("off")
+        del scene, ndvi
+    fig.colorbar(im, ax=list(axes), shrink=.7, label="NDVI")
     plt.show()
+    plt.close(fig)
 
 def calculate_ndvi_change():
-    scenes,_=load_aligned_scenes()
-    return calculate_ndvi(scenes[1])-calculate_ndvi(scenes[0])
+    """Compute per-pixel NDVI difference (1999 minus 1986).
 
-def plot_ndvi_change():
-    change=calculate_ndvi_change()
-    fig,axes=plt.subplots(1,2,figsize=(14,5.5))
-    im=axes[0].imshow(change,cmap="RdBu",vmin=-.5,vmax=.5)
-    axes[0].set_title("NDVI change (1999 − 1986)");axes[0].axis("off")
-    fig.colorbar(im,ax=axes[0],shrink=.7,label="Change in NDVI")
-    values=change.compressed()
-    axes[1].hist(values,bins=60,color="slategray")
-    axes[1].axvline(0,color="black",lw=1)
-    axes[1].axvline(values.mean(),color="firebrick",linestyle="--",label=f"Mean = {values.mean():.3f}")
-    axes[1].set(xlabel="NDVI change",ylabel="Number of pixels",title="Distribution of NDVI change")
-    axes[1].legend();fig.tight_layout();plt.show()
+    The two dates are required to share the same aligned raster grid. Undefined
+    pixels remain NaN, so they are not interpreted as vegetation change.
+    """
 
-def _block_mean(masked_array,block_size):
-    """Compute true block means, ignoring masked values; trims ragged edges."""
-    if not isinstance(block_size,int) or block_size<2:raise ValueError("block_size must be >=2")
-    h,w=masked_array.shape
-    hh=(h//block_size)*block_size;ww=(w//block_size)*block_size
-    if not hh or not ww:raise ValueError("block_size exceeds image dimensions")
-    trimmed=ma.asarray(masked_array[:hh,:ww])
-    return trimmed.reshape(hh//block_size,block_size,ww//block_size,block_size).mean(axis=(1,3))
+    scenes, _ = load_aligned_scenes()
+    ndvi_1986 = calculate_ndvi(scenes[0])
+    ndvi_1999 = calculate_ndvi(scenes[1])
+    np.subtract(ndvi_1999, ndvi_1986, out=ndvi_1999)
+    return ndvi_1999
 
-def plot_ndvi_spatial_scale(block_size=100):
-    """Show pixel-scale NDVI change and aggregated spatial blocks side by side."""
-    change=calculate_ndvi_change()
-    coarse=_block_mean(change,block_size)
-    fig,axes=plt.subplots(1,2,figsize=(14,6))
-    im=axes[0].imshow(change,cmap="RdBu",vmin=-.5,vmax=.5)
-    axes[0].set_title("Pixel-level NDVI change");axes[0].axis("off")
-    # Extent preserves the footprint of blocks in full-resolution pixel coordinates.
-    h,w=change.shape; hh=(h//block_size)*block_size;ww=(w//block_size)*block_size
-    axes[1].imshow(coarse,cmap="RdBu",vmin=-.5,vmax=.5,interpolation="nearest",extent=(0,ww,hh,0))
-    axes[1].set_xlim(0,w);axes[1].set_ylim(h,0)
+def plot_ndvi_change(display_step=3):
+    """Show NDVI change and its distribution with memory-limited rendering.
+
+    The histogram samples every display_step-th pixel along each axis to limit
+    temporary storage; the change values are computed at full resolution.
+    """
+
+    change = calculate_ndvi_change()
+    if display_step < 1:
+        raise ValueError("display_step must be >= 1")
+    fig, axes = plt.subplots(1, 2, figsize=(14, 5.5))
+    im = axes[0].imshow(change[::display_step, ::display_step],
+                        cmap="RdBu", vmin=-.5, vmax=.5)
+    axes[0].set_title("NDVI change (1999 − 1986)")
+    axes[0].axis("off")
+    fig.colorbar(im, ax=axes[0], shrink=.7, label="Change in NDVI")
+
+    values = change[::display_step, ::display_step]
+    values = values[np.isfinite(values)]
+    if len(values) == 0:
+        raise ValueError("No pixels have valid NDVI in both years")
+    mean_change = float(values.mean())
+    axes[1].hist(values, bins=60, color="slategray")
+    axes[1].axvline(0, color="black", lw=1)
+    axes[1].axvline(mean_change, color="firebrick", linestyle="--",
+                    label=f"Mean = {mean_change:.3f}")
+    axes[1].set(xlabel="NDVI change", ylabel="Sampled pixels",
+                title="Distribution of NDVI change")
+    axes[1].legend()
+    fig.tight_layout()
+    plt.show()
+    plt.close(fig)
+
+def _block_mean(values, block_size):
+    """Average pixel NDVI changes in nonoverlapping spatial blocks.
+
+    Ignore NaN and masked pixels; trim incomplete edge blocks. A block with
+    no valid pixels remains NaN instead of becoming zero.
+    """
+
+    if not isinstance(block_size, int) or block_size < 2:
+        raise ValueError("block_size must be an integer >= 2")
+    h, w = values.shape
+    hh, ww = (h // block_size) * block_size, (w // block_size) * block_size
+    if not hh or not ww:
+        raise ValueError("block_size exceeds image dimensions")
+    array = np.asarray(ma.filled(values, np.nan), dtype=np.float32)
+    blocks = array[:hh, :ww].reshape(hh // block_size, block_size,
+                                    ww // block_size, block_size)
+    # Sum and count finite values per block. This avoids treating missing
+    # observations as real zeros or propagating NaNs through the mean.
+    finite = np.isfinite(blocks)
+    counts = finite.sum(axis=(1, 3))
+    # Work on the trimmed region, which shares storage with `array`.
+    np.copyto(blocks, 0.0, where=~finite)
+    sums = blocks.sum(axis=(1, 3), dtype=np.float32)
+    np.divide(sums, counts, out=sums, where=counts > 0)
+    sums[counts == 0] = np.nan
+    return sums
+
+def plot_ndvi_spatial_scale(block_size=100, display_step=3):
+    """Compare pixel-level change with block-averaged NDVI change.
+
+    Aggregate full-resolution changes within blocks, but display the fine
+    image at reduced resolution to limit browser memory use.
+    """
+
+    change = calculate_ndvi_change()
+    coarse = _block_mean(change, block_size)
+    h, w = change.shape
+    hh = (h // block_size) * block_size
+    ww = (w // block_size) * block_size
+    fig, axes = plt.subplots(1, 2, figsize=(14, 6))
+    im = axes[0].imshow(change[::display_step, ::display_step],
+                        cmap="RdBu", vmin=-.5, vmax=.5,
+                        extent=(0, w, h, 0))
+    axes[0].set_title("Pixel-level NDVI change")
+    axes[0].axis("off")
+    axes[1].imshow(coarse, cmap="RdBu", vmin=-.5, vmax=.5,
+                   interpolation="nearest", extent=(0, ww, hh, 0))
+    axes[1].set_xlim(0, w)
+    axes[1].set_ylim(h, 0)
     axes[1].set_title(f"Mean NDVI change in {block_size} × {block_size}-pixel blocks")
     axes[1].axis("off")
-    fig.colorbar(im,ax=list(axes),shrink=.75,label="Change in NDVI")
+    fig.colorbar(im, ax=list(axes), shrink=.75, label="Change in NDVI")
     fig.suptitle("How does spatial scale change what we see?")
     plt.show()
+    plt.close(fig)
 
 def _sample_valid_pairs(scene,pair,number_of_pixels,rng):
+    """Draw valid spectral-band pairs for a scatterplot."""
+
     x=ma.asarray(scene[pair[0]],dtype=np.float32)
     y=ma.asarray(scene[pair[1]],dtype=np.float32)
     good=(~ma.getmaskarray(x))&(~ma.getmaskarray(y))&np.isfinite(x.data)&np.isfinite(y.data)
@@ -211,6 +320,7 @@ def _sample_valid_pairs(scene,pair,number_of_pixels,rng):
 
 def plot_spectral_pairs(year,number_of_pixels=5000,seed=42):
     """Six unique band pairs; pairwise-valid pixels sampled separately for each plot."""
+
     if year not in _YEARS:raise ValueError("Choose 1986 or 1999")
     scene,_=load_scene(year)
     pairs=((1,2),(1,3),(1,4),(2,3),(2,4),(3,4))
@@ -232,6 +342,7 @@ def plot_spectral_pairs(year,number_of_pixels=5000,seed=42):
 
 def raster_diagnostics():
     """Concise optional diagnostic printout, including masked/zero counts."""
+
     for year in _YEARS:
         scene,_=load_scene(year)
         print(f"\n{year} band quality:")
@@ -240,110 +351,72 @@ def raster_diagnostics():
             print(f"  Band {band}: masked={ma.getmaskarray(a).sum():,}; zeros={np.count_nonzero(raw==0):,}; nonfinite={np.count_nonzero(~np.isfinite(raw)):,}")
 
 def _pixel_features(scene,bands):
+    """Flatten selected bands into feature rows and validity flags."""
+
     arrays=[ma.asarray(scene[b],dtype=np.float32) for b in bands]
     good=np.logical_and.reduce([~ma.getmaskarray(a)&np.isfinite(a.filled(np.nan)) for a in arrays])
     # Only assemble N x B once per date, avoid extra full-resolution copies.
     features=np.stack([a.filled(np.nan) for a in arrays],axis=-1)
     return features.reshape(-1,len(bands)),good.ravel()
 
+def compare_independent_clustering(number_of_groups=4, sample_each_year=12000, seed=42):
+    """Fit separate four-band clustering models in 1986 and 1999.
 
-def compare_independent_clustering(number_of_groups=4,
-                                   sample_each_year=12000,
-                                   seed=42):
-    """Cluster 1986 and 1999 independently using all four bands.
-
-    Each year has its own scaler and K-means model.
-    Group numbers are NOT necessarily comparable across years.
-    Invalid pixels remain unclassified (0).
+    Display fixed colors and independent spectral centers, demonstrating
+    that identical group numbers have no guaranteed cross-year meaning.
+    Invalid pixels remain unclassified (black).
     """
+
     bands = (1, 2, 3, 4)
-
     if number_of_groups != 4:
-        raise ValueError("This demonstration uses four groups.")
-
-    # Fixed colors make the comparison with TerrSet easier.
+        raise ValueError("This demonstration uses four groups")
     colors = ["#ff0050", "#ffffbb", "#249d29", "#ff9800"]
     cmap = ListedColormap(colors)
     cmap.set_bad("black")
     norm = BoundaryNorm(np.arange(0.5, 5.5), cmap.N)
-
     fig, axes = plt.subplots(1, 2, figsize=(13, 6))
     all_centers = {}
-
     for year, ax in zip(_YEARS, axes):
-        scene, metadata = load_scene(year)
-        X, valid = _pixel_features(scene, bands)
-
+        scene, meta = load_scene(year)
+        features, valid = _pixel_features(scene, bands)
         valid_indices = np.flatnonzero(valid)
         if len(valid_indices) < number_of_groups:
             raise ValueError(f"Too few valid pixels in {year}")
-
-        # Sample and train a separate model for this year.
         rng = np.random.default_rng(seed)
-        selected = rng.choice(
-            valid_indices,
-            size=min(sample_each_year, len(valid_indices)),
-            replace=False
-        )
-
-        scaler = StandardScaler().fit(X[selected])
-        model = MiniBatchKMeans(
-            n_clusters=number_of_groups,
-            random_state=seed,
-            batch_size=2048,
-            n_init=5
-        )
-        model.fit(scaler.transform(X[selected]))
-
-        # Classify valid pixels in batches.
+        selected = rng.choice(valid_indices,
+                              size=min(sample_each_year, len(valid_indices)),
+                              replace=False)
+        scaler = StandardScaler().fit(features[selected])
+        model = MiniBatchKMeans(n_clusters=number_of_groups,
+                                random_state=seed, batch_size=2048, n_init=5)
+        model.fit(scaler.transform(features[selected]))
         labels = np.zeros(len(valid), dtype=np.uint8)
         for start in range(0, len(valid_indices), 150000):
             ids = valid_indices[start:start + 150000]
-            labels[ids] = (
-                model.predict(scaler.transform(X[ids])) + 1
-            )
-
-        classified = labels.reshape(metadata["shape"])
-
-        # Recover centers in original band-value units.
+            labels[ids] = model.predict(scaler.transform(features[ids])) + 1
         centers = pd.DataFrame(
             scaler.inverse_transform(model.cluster_centers_),
             columns=[f"Band {b}" for b in bands],
-            index=pd.Index(
-                range(1, number_of_groups + 1),
-                name="Spectral group"
-            )
+            index=pd.Index(range(1, number_of_groups + 1), name="Spectral group")
         )
         all_centers[year] = centers
-
         print(f"\n{year} — independent clustering")
-        print(f"Valid pixels: {len(valid_indices):,} / "
-              f"{len(valid):,} ({len(valid_indices)/len(valid):.1%})")
+        print(f"Valid pixels: {len(valid_indices):,} / {len(valid):,} "
+              f"({len(valid_indices)/len(valid):.1%})")
         print("Spectral-group centers:")
         print(centers.round(2).to_string())
-
-        image = ma.masked_equal(classified, 0)
-        im = ax.imshow(
-            image, cmap=cmap, norm=norm,
-            interpolation="nearest"
-        )
+        classified = labels.reshape(meta["shape"])
+        im = ax.imshow(ma.masked_equal(classified, 0), cmap=cmap,
+                       norm=norm, interpolation="nearest")
         ax.set_title(f"{year} — independent clustering")
         ax.axis("off")
-
-    cbar = fig.colorbar(
-        im, ax=list(axes),
-        ticks=range(1, number_of_groups + 1),
-        shrink=0.75
-    )
+        del scene, features, valid, classified, labels
+    cbar = fig.colorbar(im, ax=list(axes), ticks=range(1, 5), shrink=.75)
     cbar.set_label("Spectral group")
-
-    fig.suptitle(
-        "Independent four-band clustering\n"
-        "Black = unclassified; group numbers are not aligned",
-        fontsize=13
-    )
+    fig.suptitle("Independent four-band clustering — black = unclassified; "
+                 "labels are not aligned")
     plt.show()
-
+    plt.close(fig)
     return all_centers
 
 
@@ -353,6 +426,7 @@ def cluster_spectral_groups(bands=(1,2,3,4),number_of_groups=4,sample_each_year=
     Refit for each band choice; group IDs are comparable between years within
     a model, but NOT between the distinct 3-band and 4-band models.
     """
+
     bands=tuple(bands)
     if len(set(bands))!=len(bands) or any(b not in _BANDS for b in bands):raise ValueError("bands must be unique values from 1–4")
     scenes,meta=load_aligned_scenes()
@@ -390,6 +464,7 @@ def vegetation_group_colors(centers):
     forest, pasture, or other ecological land-cover classes. Group numbers retain
     the assignments generated by their own fitted shared model.
     """
+
     if "Band 3" not in centers or "Band 4" not in centers:
         raise ValueError("Color ranking requires Band 3 (red) and Band 4 (NIR).")
     if len(centers) != 4:
@@ -400,18 +475,13 @@ def vegetation_group_colors(centers):
     if not np.isfinite(score.to_numpy()).all():
         raise ValueError("Cannot rank clusters with undefined red/NIR ratios.")
     order = score.sort_values(ascending=False).index.tolist()
-    #palette = ("#1b7837", "#5ab4ac", "#2c7fb8", "#d95f0e")
-    palette = [
-    "#1b7837",  # Highest score: dark green
-    "#5ab4ac",  # Second: teal
-    "#e78ac3",  # Third: pink
-    "#d95f0e",  # Lowest: orange
-    ]
+    palette = ("#1b7837", "#5ab4ac", "#e78ac3", "#d95f0e")
     return dict(zip(order, palette))
 
 
 def plot_spectral_groups(maps, centers, bands):
     """Show both years with stable group IDs and vegetation-informed colors."""
+
     group_colors = vegetation_group_colors(centers)
     n = len(centers)
     colors = [group_colors[group] for group in range(1, n + 1)]
@@ -436,6 +506,7 @@ def compare_clustering(number_of_groups=4, sample_each_year=12000):
     Shared models preserve group identity between years *within* a band choice.
     Distinct models have independently numbered spectral groups.
     """
+
     if number_of_groups != 4:
         raise ValueError("This exploratory version uses four spectral groups.")
     three_band_maps = None
@@ -455,6 +526,7 @@ def compare_clustering(number_of_groups=4, sample_each_year=12000):
 
 def spectral_transition_table(maps):
     """Count transitions on pixels valid in both years; zero is unclassified."""
+
     earlier = np.asarray(maps[1986])
     later = np.asarray(maps[1999])
     if earlier.shape != later.shape:
@@ -477,6 +549,7 @@ def plot_spectral_transitions(maps):
     The diagonal is spectral-group persistence, not verified land-cover stability.
     0/unclassified pixels are excluded. Rows may have different counts.
     """
+
     counts = spectral_transition_table(maps)
     row_totals = counts.sum(axis=1)
     percentages = counts.div(row_totals.replace(0, np.nan), axis=0) * 100
