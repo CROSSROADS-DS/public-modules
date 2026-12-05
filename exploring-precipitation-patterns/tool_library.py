@@ -1,3 +1,10 @@
+"""PRISM precipitation exploration tools for the CROSSROADS module.
+
+Data files should be located in ./data/ alongside the notebook.
+The color palette reserves blue/orange for wet/dry extremes and uses
+separate series colors for trailing averages and location comparisons.
+"""
+
 from pathlib import Path
 import calendar
 import numpy as np
@@ -7,16 +14,38 @@ from IPython.display import display
 
 MONTHS = list(calendar.month_name)[1:]
 SEASON_MONTHS = [1, 4, 7, 10]  # Winter, spring, summer, fall
-LOCATION_LABELS = {"worcester": "Worcester County point", "berkshire": "Berkshire County point"}
+LOCATION_LABELS = {"worcester": "Worcester County point", 
+                   "berkshire": "Berkshire County point", 
+                   "marion": "Marion County point"}
 DATA_DIR = Path("data")
+
+# Shared colors for consistent interpretation across the module.
+WET_COLOR = "#1f77b4"   # Blue
+DRY_COLOR = "#ff7f0e"   # Orange
+SERIES_COLORS = [
+    "#2ca02c",  # Green
+    "#9467bd",  # Purple
+    "#8c564b",  # Brown
+    "#e377c2",  # Pink
+    "#17becf",  # Cyan
+]
+
 plt.rcParams.update({"axes.spines.top": False, "axes.spines.right": False, "figure.dpi": 105})
 
 
 def _label(location):
+    """Return a readable geographical label for a location identifier.
+    
+    Unknown identifiers are formatted in title case."""
+
     return LOCATION_LABELS.get(location.lower(), location.title())
 
 
 def _read_prism(path):
+    """Read a PRISM CSV export, locating its data header automatically.
+    
+    Raise an informative error for missing files or precipitation columns."""
+
     path = Path(path)
     if not path.exists():
         raise FileNotFoundError(f"Missing PRISM data: {path}")
@@ -31,7 +60,11 @@ def _read_prism(path):
 
 
 def _load(location, data_dir=DATA_DIR):
-    """Load monthly observations and published monthly normals for one named location."""
+    """Load monthly precipitation observations and 1991–2020 monthly normals.
+    
+    The named location selects two CSV files in the data directory.
+    Returns a monthly DataFrame and a Series of twelve normals (inches)."""
+
     location = location.lower()
     directory = Path(data_dir)
     monthly = _read_prism(directory / f"{location}_monthly_189501_202512.csv")
@@ -53,12 +86,19 @@ def _load(location, data_dir=DATA_DIR):
 
 
 def _annual(monthly):
-    """Annual totals; exclude years lacking any monthly observations."""
+    """Aggregate monthly precipitation to annual totals.
+    
+    Only years containing all twelve monthly observations are returned."""
+
     grouped = monthly.groupby("year")["ppt"].agg(["sum", "count"])
     return grouped.loc[grouped["count"] == 12, "sum"].rename("ppt")
 
 
 def _historical_month(monthly, month, start_year=None, end_year=None):
+    """Extract the precipitation history for a calendar month.
+    
+    Optional start and end years restrict the selected interval."""
+
     subset = monthly.loc[monthly["month"] == month, ["year", "ppt"]].copy()
     if start_year is not None:
         subset = subset[subset["year"] >= start_year]
@@ -70,22 +110,28 @@ def _historical_month(monthly, month, start_year=None, end_year=None):
 
 
 def plot_monthly_vs_normal(location, year=2021):
-    """Part 1: monthly precipitation in a selected year versus official 1991–2020 normals."""
+    """Plot one year of monthly precipitation beside official 1991–2020 normals.
+    
+    Return a table containing the observed and normal monthly values."""
+
     monthly, normals = _load(location)
     observed = monthly.loc[monthly["year"] == year].set_index("month")["ppt"].reindex(range(1, 13))
     if observed.isna().any():
         raise ValueError(f"Incomplete data for {year}")
     fig, ax = plt.subplots(figsize=(9.6, 4.3))
-    ax.plot(range(1, 13), normals.values, "o-", lw=2, label="1991–2020 normal")
-    ax.plot(range(1, 13), observed.values, "o-", lw=2, label=str(year))
+    ax.plot(range(1, 13), observed.values, "o-", color=SERIES_COLORS[0], lw=2, label=str(year))
+    ax.plot(range(1, 13), normals.values, "o-", color=SERIES_COLORS[1], lw=2, label="1991–2020 normal")
     ax.set(xticks=range(1, 13), xticklabels=[m[:3] for m in MONTHS],
            ylabel="Monthly precipitation (in)", title=f"{_label(location)}: {year} vs. 1991–2020 normals")
     ax.grid(axis="y", alpha=.2); ax.legend(); fig.tight_layout(); plt.show()
     return pd.DataFrame({"month": MONTHS, "normal_in": normals.values, "observed_in": observed.values})
 
 
-def plot_historical_month(location, month=7, end_year=2025, highlight_year=2021):
-    """Part 1: annual sequence for one calendar month."""
+def plot_historical_month(location, month=7, end_year=2021, highlight_year=2021):
+    """Plot the historical precipitation series for one calendar month.
+    
+    Optionally mark one year, and return the selected time series."""
+
     monthly, _ = _load(location)
     series = _historical_month(monthly, month, end_year=end_year)
     fig, ax = plt.subplots(figsize=(9.6, 4.1))
@@ -99,15 +145,18 @@ def plot_historical_month(location, month=7, end_year=2025, highlight_year=2021)
     return series
 
 
-def plot_four_month_histories(location, end_year=2025, highlight_year=2021):
-    """Part 1: historical precipitation for four representative months in 2x2 panels."""
+def plot_four_month_histories(location, end_year=2021, highlight_year=2021):
+    """Show precipitation histories for January, April, July, and October.
+    
+    Highlight a selected year in each of the four panels."""
+
     monthly, _ = _load(location)
     fig, axes = plt.subplots(2, 2, figsize=(11.3, 7), constrained_layout=True, sharex=True)
     for ax, month in zip(axes.flat, SEASON_MONTHS):
         series = _historical_month(monthly, month, end_year=end_year)
-        ax.plot(series.index, series.values, lw=1.1)
+        ax.plot(series.index, series.values, color=SERIES_COLORS[0], lw=1.1)
         if highlight_year in series.index:
-            ax.scatter([highlight_year], [series.loc[highlight_year]], s=45, zorder=3)
+            ax.scatter([highlight_year], [series.loc[highlight_year]], color="0.25", s=22, zorder=3) #dark gray
         ax.set(title=MONTHS[month-1], ylabel="Precipitation (in)")
         ax.grid(axis="y", alpha=.2)
     fig.suptitle(f"{_label(location)}: seasonal-month histories through {end_year}")
@@ -116,7 +165,10 @@ def plot_four_month_histories(location, end_year=2025, highlight_year=2021):
 
 def rank_extremes(location, period="annual", month=7, wettest=True, top_n=3,
                   start_year=1895, end_year=2025):
-    """Part 2: rank annual totals or one calendar month's precipitation. No averaging."""
+    """Rank wettest or driest years for annual or monthly precipitation.
+    
+    Return a table of the top observations within the chosen year range."""
+
     monthly, _ = _load(location)
     if period == "annual":
         series = _annual(monthly)
@@ -133,7 +185,10 @@ def rank_extremes(location, period="annual", month=7, wettest=True, top_n=3,
 
 
 def plot_seasonal_extremes(location, wettest=True, top_n=3, start_year=1895, end_year=2025):
-    """Part 2: 2x2 panels with top years for Jan, Apr, Jul, Oct."""
+    """Plot the wettest or driest years for four representative months.
+    
+    Blue denotes wet extremes and orange denotes dry extremes."""
+
     fig, axes = plt.subplots(2, 2, figsize=(10.2, 7.1), constrained_layout=True)
     results = []
     for ax, month in zip(axes.flat, SEASON_MONTHS):
@@ -141,7 +196,7 @@ def plot_seasonal_extremes(location, wettest=True, top_n=3, start_year=1895, end
                                top_n=top_n, start_year=start_year, end_year=end_year)
         results.append(ranked)
         labels = ranked["year"].astype(str)
-        ax.bar(labels, ranked["precipitation_in"], color="#4b86a6" if wettest else "#c68b54")
+        ax.bar(labels, ranked["precipitation_in"], color=WET_COLOR if wettest else DRY_COLOR)
         ax.set(title=MONTHS[month-1], ylabel="Precipitation (in)")
         ax.grid(axis="y", alpha=.18)
         for i, value in enumerate(ranked["precipitation_in"]):
@@ -154,7 +209,10 @@ def plot_seasonal_extremes(location, wettest=True, top_n=3, start_year=1895, end
 
 def compare_extremes_to_normals(location, period="annual", month=7, wettest=True, top_n=3,
                                 start_year=1991, end_year=2020):
-    """Part 3: quantify ranked extremes using *published* 1991–2020 normals."""
+    """Compare ranked precipitation extremes with official 1991–2020 normals.
+    
+    Return differences in inches and percentage terms."""
+
     if (start_year, end_year) != (1991, 2020):
         raise ValueError("Official-normal comparison here is restricted to 1991–2020")
     _, normals = _load(location)
@@ -168,10 +226,15 @@ def compare_extremes_to_normals(location, period="annual", month=7, wettest=True
 
 
 def plot_running_averages(location, period="annual", month=7, windows=(10, 30)):
-    """Part 3: trailing (not centered) running averages from historical observations."""
+    """Plot observed precipitation and trailing averages for selected window lengths.
+    
+    The first windows use green, purple, and subsequent series colors.
+    Return the original annual or monthly time series."""
+
     monthly, normals = _load(location)
     series = _annual(monthly) if period == "annual" else _historical_month(monthly, month)
     fig, ax = plt.subplots(figsize=(10, 4.5))
+    ax.set_prop_cycle(color=SERIES_COLORS)
     ax.plot(series.index, series.values, color="0.7", linewidth=1.0, label="Observed")
     for window in windows:
         smoothed = series.rolling(window, min_periods=window).mean()
@@ -185,10 +248,14 @@ def plot_running_averages(location, period="annual", month=7, windows=(10, 30)):
 
 
 def plot_seasonal_running_averages(location, windows=(10, 30)):
-    """Part 3: consistent 2x2 layout for four calendar months."""
+    """Compare trailing precipitation averages for four calendar months.
+    
+    Use consistent series colors across all four panels."""
+
     monthly, normals = _load(location)
     fig, axes = plt.subplots(2, 2, figsize=(11.5, 7.7), constrained_layout=True, sharex=True)
     for ax, month in zip(axes.flat, SEASON_MONTHS):
+        ax.set_prop_cycle(color=SERIES_COLORS)
         series = _historical_month(monthly, month)
         ax.plot(series.index, series.values, color="0.75", linewidth=.9, label="Observed")
         for window in windows:
@@ -205,7 +272,11 @@ def plot_seasonal_running_averages(location, windows=(10, 30)):
 
 
 def compare_predictions(location, train_end=2000, test_end=2025):
-    """Part 4: fixed training mean vs. least-squares year trend, evaluated on later years."""
+    """Compare two basic annual-precipitation predictions on held-out years.
+    
+    Return year-by-year results and mean absolute errors; this optional
+    legacy helper is not required by the current main investigation."""
+
     monthly, _ = _load(location)
     series = _annual(monthly)
     train = series.loc[series.index <= train_end]
@@ -234,8 +305,12 @@ def compare_predictions(location, train_end=2000, test_end=2025):
 
 
 def plot_location_trends(locations=("worcester", "berkshire"), window=30):
-    """Part 5: aligned annual data and trailing means for multiple locations."""
+    """Compare trailing annual-precipitation averages across locations.
+    
+    Return a table of aligned observed annual totals."""
+
     fig, ax = plt.subplots(figsize=(10, 4.7))
+    ax.set_prop_cycle(color=SERIES_COLORS)
     tables = []
     for location in locations:
         monthly, _ = _load(location)
@@ -250,7 +325,10 @@ def plot_location_trends(locations=("worcester", "berkshire"), window=30):
 
 
 def plot_location_relationship(location_a="worcester", location_b="berkshire"):
-    """Part 5: within-location annual anomalies, scatterplot, correlation."""
+    """Plot paired annual precipitation anomalies for two locations.
+    
+    Return the aligned anomalies and their Pearson correlation."""
+    
     annuals = {}
     for location in (location_a, location_b):
         monthly, normals = _load(location)
