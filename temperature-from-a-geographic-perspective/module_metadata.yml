@@ -1,0 +1,65 @@
+schema_version: 1
+slug: temperature-from-a-geographic-perspective
+title: Temperature from a Geographic Perspective
+short_description: >-
+  Compare geographic influences on temperature using city records,
+  global isotherm maps, climate normals, and sunlight times.
+status: draft
+featured: false
+
+audience:
+  level: introductory
+  estimated_time_minutes: 120
+  programming_required: false
+  prior_programming_expected: false
+
+format:
+  primary: jupyter-notebook
+  runtime: jupyterlite
+  guided: true
+
+primary_disciplines:
+  - Earth System Science
+  - Environmental Science
+  - Geography
+secondary_disciplines:
+  - Data Science
+
+learning_goals:
+  - Compare temperature patterns in cities with different elevations and maritime influences.
+  - Interpret seasonal isotherm maps and climate-normal data.
+  - Relate differences in daylength to latitude and season.
+
+datasets:
+  - name: City temperatures, NOAA climate normals, and USNO sunlight data
+    path: data/
+    summary: Prepared monthly temperature and historical daylight records, with reference maps.
+
+software:
+  language: Python
+  interface: Jupyter notebook
+  libraries:
+    - numpy
+    - pandas
+    - matplotlib
+    - IPython
+  helper_library: tool_library.py
+
+paths:
+  module_guide: module_guide.md
+  activity_guide: activity_guide.md
+  notebook: activity_interactive_python.ipynb
+  helper_library: tool_library.py
+  data_directory: data
+
+keywords:
+  - temperature
+  - geography
+  - lapse rate
+  - continentality
+  - isotherms
+  - climate normals
+  - daylength
+
+publication:
+  show_in_catalog: false

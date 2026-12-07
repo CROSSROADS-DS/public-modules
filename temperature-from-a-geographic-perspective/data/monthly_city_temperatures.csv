@@ -1,0 +1,49 @@
+city,country,month,temperature_c
+La Paz,Bolivia,Jan,9.0
+La Paz,Bolivia,Feb,9.0
+La Paz,Bolivia,Mar,9.0
+La Paz,Bolivia,Apr,9.0
+La Paz,Bolivia,May,8.0
+La Paz,Bolivia,Jun,7.0
+La Paz,Bolivia,Jul,8.0
+La Paz,Bolivia,Aug,8.0
+La Paz,Bolivia,Sep,9.0
+La Paz,Bolivia,Oct,10.0
+La Paz,Bolivia,Nov,10.0
+La Paz,Bolivia,Dec,10.0
+Concepción,Bolivia,Jan,25.0
+Concepción,Bolivia,Feb,26.0
+Concepción,Bolivia,Mar,25.0
+Concepción,Bolivia,Apr,24.0
+Concepción,Bolivia,May,23.0
+Concepción,Bolivia,Jun,19.0
+Concepción,Bolivia,Jul,22.0
+Concepción,Bolivia,Aug,24.0
+Concepción,Bolivia,Sep,27.0
+Concepción,Bolivia,Oct,27.0
+Concepción,Bolivia,Nov,26.0
+Concepción,Bolivia,Dec,26.0
+Vancouver,Canada,Jan,3.3
+Vancouver,Canada,Feb,4.4
+Vancouver,Canada,Mar,5.6
+Vancouver,Canada,Apr,7.8
+Vancouver,Canada,May,10.0
+Vancouver,Canada,Jun,12.2
+Vancouver,Canada,Jul,13.9
+Vancouver,Canada,Aug,14.4
+Vancouver,Canada,Sep,12.2
+Vancouver,Canada,Oct,9.4
+Vancouver,Canada,Nov,6.7
+Vancouver,Canada,Dec,4.4
+Winnipeg,Canada,Jan,-19.4
+Winnipeg,Canada,Feb,-16.7
+Winnipeg,Canada,Mar,-8.9
+Winnipeg,Canada,Apr,3.3
+Winnipeg,Canada,May,11.1
+Winnipeg,Canada,Jun,16.7
+Winnipeg,Canada,Jul,19.4
+Winnipeg,Canada,Aug,17.8
+Winnipeg,Canada,Sep,12.2
+Winnipeg,Canada,Oct,5.0
+Winnipeg,Canada,Nov,-5.6
+Winnipeg,Canada,Dec,-14.4
