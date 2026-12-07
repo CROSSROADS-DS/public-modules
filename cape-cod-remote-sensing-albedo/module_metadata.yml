@@ -1,0 +1,109 @@
+schema_version: 1
+
+slug: cape-cod-remote-sensing-albedo
+title: Cape Cod Remote Sensing and Albedo
+short_description: >-
+  Explore Landsat spectral bands and land cover around Cape Cod, investigate
+  missing measurements, and estimate landscape albedo from classified areas.
+
+status: draft
+featured: false
+
+audience:
+  level: introductory
+  estimated_time_minutes: 60
+  extended_time_minutes: 120
+  programming_required: false
+  prior_programming_expected: false
+
+format:
+  primary: jupyter-notebook
+  runtime: jupyterlite
+  guided: true
+  independent_exploration: true
+
+primary_disciplines:
+  - Earth System Science
+  - Environmental Science
+  - Geography
+
+secondary_disciplines:
+  - Remote Sensing
+  - Data Science
+  - Climate Science
+
+skills:
+  - Spectral reflectance interpretation
+  - Satellite image visualization
+  - True-color and false-color composites
+  - Missing-data investigation
+  - Unsupervised clustering
+  - Land-cover interpretation
+  - Area-weighted calculations
+  - Albedo estimation
+  - Interpretation of assumptions and limitations
+
+learning_goals:
+  - Interpret reflectance patterns in visible and near-infrared satellite bands.
+  - Compare true-color and false-color images of a coastal landscape.
+  - Examine missing measurements and their spatial distribution before analysis.
+  - Interpret spectral clusters as provisional land-cover groups.
+  - Estimate scene albedo from land-cover proportions and representative albedo values.
+  - Compare a simple water-assignment approach with neighborhood-based estimates of missing data.
+
+scenario:
+  type: exploratory
+  description: >-
+    Investigate how satellite imagery can identify land-cover patterns around
+    Cape Cod and support an approximate estimate of reflected solar energy.
+
+datasets:
+  - name: Cape Cod Landsat 7 ETM+ four-band teaching rasters
+    path: data_tiff/
+    unit_of_analysis: Raster pixel
+    source_type: Prepared subset of satellite imagery originally supplied for a remote-sensing exercise
+    summary: >-
+      Four uncompressed GeoTIFF rasters (blue, green, red, and near-infrared)
+      sampled from the original 30 m grid to a 90 m teaching grid.
+    limitations:
+      - Spatial sampling reduces fine-scale detail and may affect shoreline and mixed-pixel interpretations.
+      - Source metadata designates zero as missing; absence varies by spectral band.
+      - Spectral clusters are not ground-truth land-cover classes.
+      - Albedo values are representative assumptions rather than directly measured broadband albedo.
+
+software:
+  language: Python
+  interface: Jupyter notebook
+  libraries:
+    - numpy
+    - pandas
+    - matplotlib
+    - rasterio
+    - scikit-learn
+  helper_library: tool_library.py
+
+paths:
+  module_guide: module_guide.md
+  activity_guide: activity_guide.md
+  notebook: activity_interactive_python.ipynb
+  helper_library: tool_library.py
+  data_directory: data_tiff
+
+keywords:
+  - Cape Cod
+  - remote sensing
+  - Landsat
+  - spectral reflectance
+  - land cover
+  - albedo
+  - Earth system science
+  - missing data
+  - clustering
+
+publication:
+  show_in_catalog: false
+  show_disciplines: true
+  show_skills: true
+  show_level: true
+  show_estimated_time: true
+  show_programming_requirement: true
